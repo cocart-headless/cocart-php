@@ -143,11 +143,10 @@ $checkout->get('total_lines');             // the lines a receipt prints, which 
 $checkout->get('customer.billing');
 ```
 
-It takes optional parameters:
+It takes optional parameters, and `currency` (the store's own, or another one a plugin on the store adds; any other is `400 cocart_invalid_currency`):
 
 ```php
 $checkout = $client->checkout()->get([
-    'currency'  => 'EUR', // with a currency switcher
     'formatted' => true,  // amounts formatted for display instead of minor units
     'thumb'     => false, // leave out item thumbnails
 ]);
@@ -233,6 +232,7 @@ $result = $client->checkout()->placeOrder([
 | Charge a new WooPayments card | `wcpay-payment-method` | The payment method ID |
 | Charge a saved card | `wc-{gateway}-payment-token` | The saved card's `id` (see [Saved Cards](#saved-cards)) |
 | Save the new card for later | `wc-{gateway}-new-payment-method` | `true` |
+| Charge a new card with WooCommerce Authorize.Net (CIM) | `wc-authorize-net-cim-credit-card-payment-nonce`, `-payment-descriptor`, `-last-four`, `-card-type`, `-expiry` | The payment nonce and descriptor from Authorize.Net's Accept SDK (not a WordPress nonce; it works once, for 15 minutes), and the card's last four digits, type (`visa`) and expiry (`12/30`) |
 
 Offline gateways (`bacs`, `cheque`, `cod`) need no `payment_data`. A free order (`payment.needs_payment` is `false`) needs neither `payment_method` nor `payment_data`.
 
@@ -240,7 +240,7 @@ Calling `placeOrder()` again for the same cart, after a confirmation or a failur
 
 ## Reading the Result
 
-`placeOrder()`, `payForOrder()`, `confirmReturn()` and `account()->updateSubscriptionPaymentMethod()` return a `CheckoutResult`, read from the `result` CoCart Plus sends with the order (or the subscription). A declined card is a result (`isFailed()`), not an exception.
+`placeOrder()`, `payForOrder()`, `confirmReturn()`, `account()->updateSubscriptionPaymentMethod()` and `account()->addPaymentMethod()` return a `CheckoutResult`, read from the `result` CoCart Plus sends with the order (or the subscription). A declined card is a result (`isFailed()`), not an exception.
 
 ```php
 $result = $client->checkout()->placeOrder($input);
@@ -264,16 +264,17 @@ if ($result->isComplete()) {
 
 | Method | Returns |
 |---|---|
-| `getCode()` | `result.code`: `'order_placed'`, `'action_required'`, `'payment_pending'`, `'payment_failed'`, or `'payment_method_changed'` for a subscription. A value a store or gateway adds comes through as it is |
-| `isComplete()` | `true` for `order_placed` or `payment_method_changed` with no action left |
+| `getCode()` | `result.code`: `'order_placed'`, `'action_required'`, `'payment_pending'`, `'payment_failed'`, `'payment_method_changed'` for a subscription, or `'payment_method_added'` for a saved payment method. A value a store or gateway adds comes through as it is |
+| `isComplete()` | `true` for `order_placed`, `payment_method_changed` or `payment_method_added` with no action left |
 | `isAwaitingPayment()` | `true` for `order_placed` with an action: the order is placed but the customer still pays ([wallets, vouchers, BLIK](#paid-outside-the-checkout-wallets-vouchers-blik)) |
 | `needsConfirmation()` | `true` for `action_required` with a client secret: an in-page step |
 | `needsRedirect()` | `true` for `action_required` with an off-site address and no client secret |
 | `isPending()` | `true` for `payment_pending`: the gateway hasn't confirmed yet |
 | `isFailed()` | `true` for `payment_failed` |
-| `getObject()` | `'order'`, or `'subscription'` after a subscription's payment method change |
+| `getObject()` | `'order'`, `'subscription'` after a subscription's payment method change, or `'saved_payment_method'` after adding one |
 | `getOrderId()`, `getOrderKey()`, `getOrderNumber()`, `getOrderStatus()` | The order's ID, key, number (for display) and status code (`processing`, `on-hold`, `pending`…), when the document is an order |
 | `getSubscriptionId()` | The subscription's ID, when the document is a subscription |
+| `getPaymentMethodId()` | The saved payment method's ID, when the document is one. `null` until it is saved |
 | `getRedirectUrl()` | The off-site step when `needsRedirect()`, otherwise the page to show once the payment is done. Only ever an `https` or `http` address: anything else in the response (a `javascript:` URL, another app's link) is left out |
 | `getClientSecret()`, `getIntentType()` | For [3D Secure in the page](#3d-secure-in-the-page), or a payment made in the page |
 | `getPaymentMethodType()` | For `isAwaitingPayment()` with Stripe: `cashapp`, `wechat_pay`, `boleto`, `oxxo` or `multibanco` |
@@ -415,6 +416,10 @@ $result = $client->checkout()->placeOrder([
 
 To save a new card, add `'wc-stripe-new-payment-method' => true` next to `wc-stripe-payment-method`.
 
+The order and the saved payment method must both be the logged-in customer's. Otherwise the payment fails (`payment_failed`), also when paying an unpaid order with its key.
+
+To list, add or delete them, or choose the default, without an order, see [Saved Payment Methods](account.md#saved-payment-methods).
+
 ## The Thank-You Page
 
 For a guest, pass the order key; a logged-in customer must own the order. A wrong key, or someone else's order, is `404 cocart_order_not_found`.
@@ -499,11 +504,9 @@ try {
 
 | Code | Meaning |
 |---|---|
-| `cocart_cant_checkout_empty_cart` | The cart is empty |
-| `cocart_address_field_required`, `cocart_invalid_address_fields` | A required address field is missing or wrong (see `getFields()`) |
-| `cocart_invalid_email_address`, `cocart_invalid_phone_number` | Invalid email or phone |
-| `cocart_invalid_billing_postcode`, `cocart_invalid_billing_country_code` | Invalid billing postcode or country |
-| `cocart_invalid_shipping_postcode`, `cocart_invalid_shipping_country_code` | Invalid shipping postcode or country |
+| `cocart_cart_empty` (409) | The cart is empty |
+| `cocart_field_required`, `cocart_invalid_address_fields` | A required field is missing, or an address field is wrong, such as the postcode or country (see `getFields()`) |
+| `cocart_invalid_email`, `cocart_invalid_phone_number` | Invalid email or phone |
 | `cocart_no_shipping_method`, `cocart_invalid_shipping_method` | No shipping method chosen, or one that doesn't apply |
 | `cocart_invalid_payment_method`, `cocart_payment_method_not_available`, `cocart_payment_method_disabled` | The payment method can't be used |
 | `cocart_payment_method_no_subscription_support` | The cart has a subscription and the gateway can't renew it |

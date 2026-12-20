@@ -71,7 +71,7 @@ class PlusHardeningTest extends TestCase
 
     public function testWaitsAsLongAsRateLimitRetryAfterSaysBeforeRetryingA429(): void
     {
-        $this->mockAdapter->queueResponse(429, ['RateLimit-Retry-After' => '7'], '{"code":"cocart_rate_limited","message":"Slow down"}');
+        $this->mockAdapter->queueResponse(429, ['RateLimit-Retry-After' => '7'], '{"code":"cocart_rate_limit_exceeded","message":"Slow down"}');
         $this->mockAdapter->queueResponse(200, [], '{"items":[]}');
         $client = $this->recordingClient($this->mockAdapter);
 
@@ -104,7 +104,7 @@ class PlusHardeningTest extends TestCase
 
     public function testARawRequestIsNeverSentAgain(): void
     {
-        $this->mockAdapter->queueResponse(429, ['RateLimit-Retry-After' => '1'], '{"code":"cocart_rate_limited","message":"Slow down"}');
+        $this->mockAdapter->queueResponse(429, ['RateLimit-Retry-After' => '1'], '{"code":"cocart_rate_limit_exceeded","message":"Slow down"}');
         $client = $this->recordingClient($this->mockAdapter);
 
         $e = $this->caught(fn () => $client->requestRaw('POST', 'cocart/v2/checkout', [], ['payment_method' => 'cod']));

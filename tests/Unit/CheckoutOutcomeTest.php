@@ -52,7 +52,7 @@ class CheckoutOutcomeTest extends TestCase
                     return new HttpResponse(409, [], '{"code":"cocart_payment_in_progress","message":"This order is already being placed.","data":{"status":409}}');
                 }
                 if ($answer >= 400) {
-                    return new HttpResponse($answer, [], '{"code":"cocart_cant_checkout_empty_cart","message":"Cannot checkout with empty cart.","data":{"status":400}}');
+                    return new HttpResponse($answer, [], '{"code":"cocart_cart_empty","message":"Cannot checkout with empty cart.","data":{"status":400}}');
                 }
                 return new HttpResponse($answer, [], '{"object":"order","result":{"code":"order_placed","message":"Thank you.","action":null,"redirect_url":null,"error":null},"id":217}');
             }
@@ -204,7 +204,7 @@ class CheckoutOutcomeTest extends TestCase
             $this->fail('The error should reach the caller.');
         } catch (CoCartException $e) {
             $this->assertNotInstanceOf(CheckoutOutcomeUnknownException::class, $e);
-            $this->assertSame('cocart_cant_checkout_empty_cart', $e->getErrorCode());
+            $this->assertSame('cocart_cart_empty', $e->getErrorCode());
         }
     }
 }

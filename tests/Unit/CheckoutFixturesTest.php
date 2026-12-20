@@ -40,7 +40,7 @@ class CheckoutFixturesTest extends TestCase
 
     public function testRunsEveryFixture(): void
     {
-        $this->assertCount(53, self::fixtures());
+        $this->assertCount(63, self::fixtures());
     }
 
     #[DataProvider('fixtures')]

@@ -789,7 +789,7 @@ class CoCartTest extends TestCase
     public function testErrorMessagesNeverIncludeTheRequestUrlCartKeyOrCredentials(): void
     {
         $this->mockAdapter->queueResponse(400, [], json_encode([
-            'code' => 'cocart_coupon_invalid',
+            'code' => 'cocart_invalid_coupon',
             'message' => 'Coupon is not valid.',
             'data' => ['status' => 400],
         ]));

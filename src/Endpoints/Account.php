@@ -434,6 +434,75 @@ class Account extends Endpoint
         return $this->raw('DELETE', $this->rawPath("subscriptions/{$id}/resubscribe"));
     }
 
+    // MARK: - Saved payment methods (CoCart Plus)
+
+    /**
+     * Get the customer's saved payment methods, for every gateway, as a list
+     *
+     * @return Response
+     * @throws CoCartException
+     */
+    public function getPaymentMethods(): Response
+    {
+        return $this->getRaw('payment-methods');
+    }
+
+    /**
+     * Save a payment method to the customer's account without an order
+     *
+     * The gateway must support it (`supports.add_payment_method` in
+     * `checkout()->getPaymentMethods()`). Returns a CheckoutResult, read as at
+     * checkout: isComplete() once saved (`payment_method_added`, with
+     * getPaymentMethodId()); on needsConfirmation(), confirm getClientSecret()
+     * with the gateway's SDK and call again with the same input; on
+     * needsRedirect(), send the customer to getRedirectUrl(), and call again with
+     * the same input when they come back. A declined card is a failed result, not
+     * an exception. Adding another too soon is `429 cocart_rate_limit_exceeded`.
+     *
+     * @param array $data payment_method (gateway ID, e.g. 'stripe'), payment_data (the same as at
+     *                    checkout, e.g. ['wc-stripe-payment-method' => 'pm_…']), and optionally
+     *                    is_default
+     * @return CheckoutResult
+     * @throws CoCartException
+     */
+    public function addPaymentMethod(array $data): CheckoutResult
+    {
+        if (isset($data['payment_data']) && is_array($data['payment_data'])) {
+            $data['payment_data'] = CheckoutResult::toPaymentDataPairs($data['payment_data']);
+        }
+
+        return CheckoutResult::fromResponse($this->postRaw('payment-methods', $data));
+    }
+
+    /**
+     * Delete a saved payment method
+     *
+     * Returns it as it was, with `payment_method_deleted` in `result`. One a
+     * subscription still needs is `409 cocart_payment_method_cannot_be_deleted`.
+     *
+     * @param int $id Saved payment method ID
+     * @return Response
+     * @throws CoCartException
+     */
+    public function deletePaymentMethod(int $id): Response
+    {
+        return $this->raw('DELETE', $this->rawPath("payment-methods/{$id}"));
+    }
+
+    /**
+     * Make a saved payment method the customer's default
+     *
+     * Returns it, with `default_payment_method_set` in `result`.
+     *
+     * @param int $id Saved payment method ID
+     * @return Response
+     * @throws CoCartException
+     */
+    public function setDefaultPaymentMethod(int $id): Response
+    {
+        return $this->postRaw("payment-methods/{$id}/default", null);
+    }
+
     // MARK: - Order withdrawal (CoCart Plus)
 
     /**

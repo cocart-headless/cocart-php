@@ -21,13 +21,15 @@ class CheckoutResult
 {
     /**
      * @param string        $code              result.code: order_placed, action_required, payment_pending,
-     *                                         payment_failed, payment_method_changed, or another value
-     * @param string|null   $object            The document returned: order or subscription
+     *                                         payment_failed, payment_method_changed, payment_method_added,
+     *                                         or another value
+     * @param string|null   $object            The document returned: order, subscription or saved_payment_method
      * @param int|null      $orderId           The order's ID, when the document is an order
      * @param string|null   $orderKey          The order's key, when the document is an order
      * @param string|null   $orderNumber       The order number, for display
      * @param string|null   $orderStatus       The order's status code (processing, on-hold, pending…)
      * @param int|null      $subscriptionId    The subscription's ID, when the document is a subscription
+     * @param int|null      $paymentMethodId   The saved payment method's ID, when the document is one
      * @param string|null   $redirectUrl       Where to send the customer (https or http only)
      * @param string|null   $clientSecret      For an in-page step (3D Secure), or a payment made in the page
      * @param string|null   $intentType        payment_intent or setup_intent
@@ -38,7 +40,7 @@ class CheckoutResult
      * @param string|null   $gatewayMessage    The gateway's own message
      * @param string|null   $actionType        What the customer must do, as the gateway integration names it
      * @param array|null    $actionData        What the action needs
-     * @param Response      $response          The raw response: the order, or the subscription
+     * @param Response      $response          The raw response: the order, the subscription, or the saved payment method
      */
     private function __construct(
         private string $code,
@@ -48,6 +50,7 @@ class CheckoutResult
         private ?string $orderNumber,
         private ?string $orderStatus,
         private ?int $subscriptionId,
+        private ?int $paymentMethodId,
         private ?string $redirectUrl,
         private ?string $clientSecret,
         private ?string $intentType,
@@ -80,7 +83,7 @@ class CheckoutResult
         $error      = is_array($result['error'] ?? null) ? $result['error'] : null;
         $status     = is_array($data['status'] ?? null) ? $data['status'] : null;
         $object     = self::text($data['object'] ?? null);
-        $isOrder    = $object !== 'subscription';
+        $isOrder    = !in_array($object, ['subscription', 'saved_payment_method'], true);
         $code       = self::text($result['code'] ?? null) ?? 'payment_failed';
         $number     = $data['number'] ?? null;
         $offSite    = self::webUrl($actionData['redirect'] ?? null);
@@ -93,7 +96,8 @@ class CheckoutResult
             orderKey: $isOrder ? self::text($data['key'] ?? null) : null,
             orderNumber: $isOrder ? (is_int($number) ? (string) $number : self::text($number)) : null,
             orderStatus: $isOrder ? self::text($status['code'] ?? null) : null,
-            subscriptionId: $isOrder ? null : self::integer($data['id'] ?? null),
+            subscriptionId: $object === 'subscription' ? self::integer($data['id'] ?? null) : null,
+            paymentMethodId: $object === 'saved_payment_method' ? self::integer($data['id'] ?? null) : null,
             redirectUrl: $code === 'action_required' ? ($offSite ?? $resultUrl) : ($resultUrl ?? $offSite),
             clientSecret: self::text($actionData['client_secret'] ?? null),
             intentType: self::text($actionData['intent_type'] ?? null),
@@ -131,8 +135,9 @@ class CheckoutResult
 
     /**
      * `result.code`: `order_placed`, `action_required`, `payment_pending`,
-     * `payment_failed`, `payment_method_changed` for a subscription, or a value
-     * a store or gateway adds
+     * `payment_failed`, `payment_method_changed` for a subscription,
+     * `payment_method_added` for a saved payment method, or a value a store or
+     * gateway adds
      */
     public function getCode(): string
     {
@@ -141,11 +146,13 @@ class CheckoutResult
 
     /**
      * Paid, nothing to pay, or held for review or offline payment: the order is
-     * placed (or the subscription's payment method changed)
+     * placed (or the subscription's payment method changed, or the payment method
+     * was saved)
      */
     public function isComplete(): bool
     {
-        return in_array($this->code, ['order_placed', 'payment_method_changed'], true) && $this->actionType === null;
+        return in_array($this->code, ['order_placed', 'payment_method_changed', 'payment_method_added'], true)
+            && $this->actionType === null;
     }
 
     /**
@@ -189,7 +196,10 @@ class CheckoutResult
         return $this->code === 'payment_failed';
     }
 
-    /** The document returned: `order`, or `subscription` after a subscription's payment method change. */
+    /**
+     * The document returned: `order`, `subscription` after a subscription's payment
+     * method change, or `saved_payment_method` after adding one
+     */
     public function getObject(): ?string
     {
         return $this->object;
@@ -223,6 +233,12 @@ class CheckoutResult
     public function getSubscriptionId(): ?int
     {
         return $this->subscriptionId;
+    }
+
+    /** The saved payment method's ID, when the document is one. Null until it is saved. */
+    public function getPaymentMethodId(): ?int
+    {
+        return $this->paymentMethodId;
     }
 
     /**
@@ -289,7 +305,7 @@ class CheckoutResult
         return $this->actionData;
     }
 
-    /** The raw response: the order, or the subscription. */
+    /** The raw response: the order, the subscription, or the saved payment method. */
     public function getResponse(): Response
     {
         return $this->response;
