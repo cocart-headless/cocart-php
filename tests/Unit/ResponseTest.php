@@ -210,7 +210,7 @@ class ResponseTest extends TestCase
 
     public function testGetExtensionsReturnsTheCartExtensionsAndIsEmptyForEmptyOrNone(): void
     {
-        $recurring = ['abc' => ['totals' => ['period' => '/ month', 'subtotal' => '1000', 'total' => '1000']]];
+        $recurring = [['key' => '1_month', 'item_key' => 'abc', 'totals' => ['period' => '/ month', 'subtotal' => '1000', 'total' => '1000']]];
 
         $this->assertSame($recurring, (new Response(200, [], json_encode(['extensions' => ['recurring_totals' => $recurring]])))->getExtensions()['recurring_totals']);
         $this->assertSame([], (new Response(200, [], '{"extensions":[]}'))->getExtensions());
