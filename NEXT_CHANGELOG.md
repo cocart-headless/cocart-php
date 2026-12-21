@@ -32,6 +32,7 @@
 
 ## Fixed
 
+- **`autoload.php`, for using the SDK without Composer, stopped with a fatal error** (`Interface "CoCart\CoCartInterface" not found`). It now loads the SDK.
 - **`Response::getShippingMethods()` returned the whole `shipping` field instead of the packages.** CoCart sends shipping packages keyed by package ID under `shipping.packages`; `getShippingMethods()` now returns them as a list.
 - **`applyCoupon()` was rejected by CoCart Plus** because it sent the code as `coupon` instead of `code`. The batch example in `docs/cart.md` made the same mistake.
 - **`addFee()` was rejected by CoCart Plus** because it sent the amount as a number; the route takes a string.

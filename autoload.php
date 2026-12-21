@@ -10,9 +10,6 @@
  * @package CoCart\SDK
  */
 
-// Load the main CoCart class (global namespace)
-require_once __DIR__ . '/src/CoCart.php';
-
 spl_autoload_register(function ($class) {
     // CoCart namespace prefix
     $prefix = 'CoCart\\';
@@ -38,3 +35,6 @@ spl_autoload_register(function ($class) {
         require $file;
     }
 });
+
+// Load the main CoCart class (global namespace), after registering the autoloader: it needs CoCartInterface
+require_once __DIR__ . '/src/CoCart.php';
